@@ -1,0 +1,58 @@
+from datetime import timedelta
+from typing import Annotated
+
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from jwt import InvalidTokenError
+from sqlalchemy.orm import Session
+
+from app.core.config.jwt import get_jwt_settings
+from app.core.database import get_db
+from app.helper.helper import utc_now
+from app.modules.auth.models import User
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")   # your login route
+
+
+def create_token(data: dict, expires_delta: timedelta | None = None) -> str:
+    settings = get_jwt_settings()
+    now = utc_now()
+    expire = now + (
+        expires_delta
+        if expires_delta is not None
+        else timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+    to_encode = {**data, "iat": now, "exp": expire}
+    return jwt.encode(to_encode, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+
+
+def decode_token(token: str) -> dict:
+    settings = get_jwt_settings()
+    return jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+
+
+def current_user(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    db: Annotated[Session, Depends(get_db)],
+) -> User:
+    unauthorized = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    try:
+        payload = decode_token(token)
+        user_id = int(payload["sub"])
+    except (InvalidTokenError, KeyError, ValueError):
+        raise unauthorized
+
+    user = db.get(User, user_id)
+    if user is None:
+        raise unauthorized
+
+    if user.is_suspended:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Account suspended")
+
+    return user
