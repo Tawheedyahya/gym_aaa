@@ -5,8 +5,11 @@ from app.modules.auth.models import User
 
 pwd = CryptContext(schemes=["bcrypt"])
 
-def seed():
-    db = next(get_db())
+
+def seed(db=None):
+    own_session = db is None
+    if own_session:
+        db = next(get_db())
     try:
         if db.query(User).filter(User.role == "super_admin").first():
             print("Super admin already exists")
@@ -15,7 +18,9 @@ def seed():
         db.commit()
         print("Super admin created")
     finally:
-        db.close()
+        if own_session:
+            db.close()
+
 
 if __name__ == "__main__":
     seed()

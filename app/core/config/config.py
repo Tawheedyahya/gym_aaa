@@ -7,7 +7,7 @@ load_dotenv(".env")
 
 APP_ENV = os.getenv("APP_ENV", "development")
 
-if APP_ENV not in {"development", "production"}:
+if APP_ENV not in {"development", "production", "testing"}:
     raise ValueError(f"Invalid APP_ENV: {APP_ENV}")
 
 ENV_FILE = f".env.{APP_ENV}"
@@ -17,6 +17,7 @@ class GlobalSettings(BaseSettings):
     APP_NAME: str = "Gym Management System"
     DEBUG: bool = True
     TIMEZONE: str = "Asia/Kolkata"
+    DATABASE_URL: str
 
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,
