@@ -5,12 +5,15 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jwt import InvalidTokenError
+from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
 from app.core.config.jwt import get_jwt_settings
 from app.core.database import get_db
 from app.helper.helper import utc_now
 from app.modules.auth.models import User
+
+_ctx = CryptContext(schemes=["bcrypt"])
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")   # your login route
 
@@ -56,3 +59,10 @@ def current_user(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Account suspended")
 
     return user
+
+def hash_password(password: str) -> str:
+    return _ctx.hash(password)
+
+
+def verify_password(password: str, hashed: str) -> bool:
+    return _ctx.verify(password, hashed)

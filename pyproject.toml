@@ -7,6 +7,7 @@ dependencies = [
     "bcrypt>=4.0.1",
     "fastapi[standard]>=0.165.1",
     "loadenv>=0.1.1",
+    "passlib[bcrypt]>=1.9.6",
     "psycopg2-binary>=2.9.13",
     "psycopg[binary]>=3.3.9",
     "pydantic>=2.14.4",
@@ -22,6 +23,7 @@ dependencies = [
 dev = [
     "mypy>=2.4.1",
     "ruff>=0.17.6",
+    "types-passlib>=1.7.7.20260211",
 ]
 
 [tool.ruff]
