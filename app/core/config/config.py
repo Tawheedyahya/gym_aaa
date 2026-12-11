@@ -18,6 +18,8 @@ class GlobalSettings(BaseSettings):
     DEBUG: bool = True
     TIMEZONE: str = "Asia/Kolkata"
     DATABASE_URL: str
+    TURNSTILE_SITE_KEY: str
+    TURNSTILE_SECRET_KEY: str
 
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,

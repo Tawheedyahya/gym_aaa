@@ -1,18 +1,18 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Form, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security.jwt_handler import current_user
+from app.core.security.turnstile import verify_turnstile
 from app.modules.auth.controller import AuthController
 from app.modules.auth.models import User
 from app.modules.auth.schemas import UserResponse
 
 auth_routes = APIRouter()
 auth_controller = AuthController()
-
 
 @auth_routes.post(
     "/login",
@@ -27,8 +27,10 @@ auth_controller = AuthController()
 )
 def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
+    turnstile_token: Annotated[str, Form(alias="cf-turnstile-response")],
     db: Annotated[Session, Depends(get_db)],
 ):
+    verify_turnstile(turnstile_token)
     return auth_controller.login(form.username, form.password, db)
 
 

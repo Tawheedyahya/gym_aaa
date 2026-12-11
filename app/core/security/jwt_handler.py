@@ -3,7 +3,7 @@ from typing import Annotated
 
 import jwt
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
@@ -15,7 +15,7 @@ from app.modules.auth.models import User
 
 _ctx = CryptContext(schemes=["bcrypt"])
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")   # your login route
+bearer_scheme = HTTPBearer()    # your login route
 
 
 def create_token(data: dict, expires_delta: timedelta | None = None) -> str:
@@ -36,9 +36,9 @@ def decode_token(token: str) -> dict:
 
 
 def current_user(
-    token: Annotated[str, Depends(oauth2_scheme)],
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
     db: Annotated[Session, Depends(get_db)],
-) -> User:
+)-> User:
     unauthorized = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid or expired token",
@@ -46,6 +46,7 @@ def current_user(
     )
 
     try:
+        token = credentials.credentials
         payload = decode_token(token)
         user_id = int(payload["sub"])
     except (InvalidTokenError, KeyError, ValueError):
