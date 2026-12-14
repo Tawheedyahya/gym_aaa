@@ -31,3 +31,6 @@ app/logs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Storage
+app/storage/cache/*

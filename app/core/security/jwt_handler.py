@@ -1,5 +1,6 @@
 from datetime import timedelta
 from typing import Annotated
+from uuid import uuid4
 
 import jwt
 from fastapi import Depends, HTTPException, status
@@ -9,7 +10,9 @@ from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
 from app.core.config.jwt import get_jwt_settings
+from app.core.config.logger import get_logger
 from app.core.database import get_db
+from app.core.services.cache_service import file_cache
 from app.helper.helper import utc_now
 from app.modules.auth.models import User
 
@@ -18,7 +21,8 @@ _ctx = CryptContext(schemes=["bcrypt"])
 bearer_scheme = HTTPBearer()    # your login route
 
 
-def create_token(data: dict, expires_delta: timedelta | None = None) -> str:
+def create_token(data: dict, expires_delta: timedelta | None = None,  token_type: str = "access",
+) -> str:
     settings = get_jwt_settings()
     now = utc_now()
     expire = now + (
@@ -26,8 +30,18 @@ def create_token(data: dict, expires_delta: timedelta | None = None) -> str:
         if expires_delta is not None
         else timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    to_encode = {**data, "iat": now, "exp": expire}
-    return jwt.encode(to_encode, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+    to_encode = {
+        **data,
+        "iat": now,
+        "exp": expire,
+        "type": token_type,
+        "jti": str(uuid4()),
+    }
+    return jwt.encode(
+        to_encode,
+        settings.JWT_SECRET,
+        algorithm=settings.JWT_ALGORITHM,
+    )
 
 
 def decode_token(token: str) -> dict:
@@ -48,6 +62,8 @@ def current_user(
     try:
         token = credentials.credentials
         payload = decode_token(token)
+        if payload.get("type") != "access":
+            raise InvalidTokenError("Invalid token type")
         user_id = int(payload["sub"])
     except (InvalidTokenError, KeyError, ValueError):
         raise unauthorized
@@ -67,3 +83,42 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, hashed: str) -> bool:
     return _ctx.verify(password, hashed)
+
+async def store_refresh_token(refresh_token: str, user_id: int):
+    payload = decode_token(refresh_token)
+
+    jti = payload["jti"]
+
+    await file_cache.set(
+        key=f"auth:refresh:{jti}",
+        value=str(user_id),
+        ttl=7 * 24 * 60 * 60,
+    )
+def create_token_pair(user: User) -> dict:
+    auth_logger=get_logger('auth')
+    auth_logger.info('enter create_pair token')
+    access_token = create_token(
+        {
+            "sub": str(user.id),
+            "role": user.role,
+        },
+        expires_delta=timedelta(minutes=15),
+        token_type="access",
+    )
+    auth_logger.info('enter create_pair token done')
+    refresh_token = create_token(
+        {
+            "sub": str(user.id),
+            "role": user.role,
+        },
+        expires_delta=timedelta(days=7),
+        token_type="refresh",
+    )
+    auth_logger.info('enter create_pair token refresh')
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer",
+    }
+
+        

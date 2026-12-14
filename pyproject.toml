@@ -5,6 +5,7 @@ requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20.1",
     "bcrypt>=4.0.1",
+    "diskcache>=5.6.3",
     "fastapi[standard]>=0.165.1",
     "httpx>=0.29.0",
     "loadenv>=0.1.1",
@@ -31,3 +32,10 @@ dev = [
 
 [tool.ruff]
 extend-exclude = ["alembic/"]
+
+[[tool.mypy.overrides]]
+module = ["diskcache", "diskcache.*"]
+ignore_missing_imports = true
+
+[tool.mypy]
+plugins = ["pydantic.mypy"]

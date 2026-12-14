@@ -12,6 +12,7 @@ from app.core.config.logger import get_logger, setup_logging
 from app.core.database import get_db
 from app.core.middleware.jwt_verify_middleware import jwt_verify_middleware
 from app.core.middleware.trace import trace_id_middleware
+from app.core.services.cache_service import redis_cache
 from app.modules.auth.routes import auth_routes
 
 # logging
@@ -37,8 +38,9 @@ def captcha_page():
     </script>
     """                    
 @app.get("/",tags=["HEALTH"])
-def health(db: Annotated[Session, Depends(get_db)]) -> JSONResponse:
+async def health(db: Annotated[Session, Depends(get_db)]) -> JSONResponse:
     try:
+        await redis_cache.set(key='yahi',value='dev',ttl=None)
         db.execute(text("SELECT 1"))
     except SQLAlchemyError:
         return JSONResponse(
@@ -52,6 +54,6 @@ def health(db: Annotated[Session, Depends(get_db)]) -> JSONResponse:
                 },
             },
         )
-    return JSONResponse({"success": True, "data": {"status": "ok", "database": "up"}})
+    return JSONResponse({"success": True, "data": {"status": "ok", "database": "up","value" : (await redis_cache.pull("yahi")) + (await redis_cache.get("yahi") or "n")}})
 
 app.include_router(auth_routes,prefix='/auth',tags=['AUTH'])

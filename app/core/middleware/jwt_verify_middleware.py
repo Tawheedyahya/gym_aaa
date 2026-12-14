@@ -3,7 +3,15 @@ from jwt import ExpiredSignatureError, InvalidTokenError
 
 from app.core.security.jwt_handler import decode_token
 
-PUBLIC_PATHS = {"/", "/auth/login", "/docs", "/openapi.json",'/captcha'}
+PUBLIC_PATHS = {
+    "/",
+    "/auth/login",
+    "/captcha",
+    "/docs",
+    "/docs/",
+    "/openapi.json",
+    "/favicon.ico",
+}
 
 
 def _unauthorized(message: str, code: str) -> JSONResponse:

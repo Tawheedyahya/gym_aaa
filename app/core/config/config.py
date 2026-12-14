@@ -20,6 +20,8 @@ class GlobalSettings(BaseSettings):
     DATABASE_URL: str
     TURNSTILE_SITE_KEY: str
     TURNSTILE_SECRET_KEY: str
+    REDIS_URL: str
+    REDIS_PASSWORD: str
 
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,

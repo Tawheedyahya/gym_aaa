@@ -25,13 +25,13 @@ auth_controller = AuthController()
         403: {"description": "Account suspended"},
     },
 )
-def login(
+async def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
     turnstile_token: Annotated[str, Form(alias="cf-turnstile-response")],
     db: Annotated[Session, Depends(get_db)],
 ):
-    verify_turnstile(turnstile_token)
-    return auth_controller.login(form.username, form.password, db)
+    await verify_turnstile(turnstile_token)
+    return await auth_controller.login(form.username, form.password, db)
 
 
 @auth_routes.get("/me")
