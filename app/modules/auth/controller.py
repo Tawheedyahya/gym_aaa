@@ -1,13 +1,18 @@
 import asyncio
 
-from fastapi import HTTPException, status
+from fastapi import Header, HTTPException, Response, status
+from jwt import InvalidTokenError
 from sqlalchemy.orm import Session
 
 from app.core.security.jwt_handler import (
+    cache_jwt_key,
     create_token_pair,
+    decode_token,
+    set_refresh_cookie,
     store_refresh_token,
     verify_password,
 )
+from app.core.services.cache_service import file_cache
 from app.modules.auth.models import User
 
 
@@ -26,8 +31,47 @@ class AuthController:
 
         return user
 
-    async def login(self, email: str, password: str, db: Session) -> dict:
+    async def login(self, email: str, password: str, db: Session, response: Response, is_mobile: bool) -> dict:
         user = await asyncio.to_thread(self._authenticate, email, password, db)
+        tokens = create_token_pair(user)
+        await store_refresh_token(tokens["refresh_token"], user.id)
+        if is_mobile:
+            return tokens  # access + refresh in the body
+        set_refresh_cookie(response, tokens.pop("refresh_token"))
+        return tokens      # access token only in the body
+    
+    async def refresh(self, token: str, db: Session) -> dict:
+        unauthorized = HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+        # 1. Validate the token itself (signature, expiry, type)
+        try:
+            payload = decode_token(token)
+            if payload.get("type") != "refresh":
+                raise InvalidTokenError("Invalid token type")
+            user_id = int(payload["sub"])
+            jti = payload["jti"]
+        except (InvalidTokenError, KeyError, ValueError):
+            raise unauthorized
+
+        # 2. Check it is still stored (not used before, not revoked)
+        cache_key = cache_jwt_key(jti)
+        stored_user_id = await file_cache.get(cache_key)
+        if stored_user_id is None or str(stored_user_id) != str(user_id):
+            raise unauthorized
+
+        # 3. Check the user still exists and is allowed in
+        user = await asyncio.to_thread(db.get, User, user_id)
+        if user is None:
+            raise unauthorized
+        if user.is_suspended:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Account suspended")
+
+        # 4. Rotate: delete the old token, issue and store a new pair
+        await file_cache.delete(cache_key)
         tokens = create_token_pair(user)
         await store_refresh_token(tokens["refresh_token"], user.id)
         return tokens

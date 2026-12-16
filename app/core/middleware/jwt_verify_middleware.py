@@ -11,6 +11,7 @@ PUBLIC_PATHS = {
     "/docs/",
     "/openapi.json",
     "/favicon.ico",
+    "/auth/refresh"
 }
 
 

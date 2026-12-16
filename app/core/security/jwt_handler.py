@@ -3,7 +3,7 @@ from typing import Annotated
 from uuid import uuid4
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
 from passlib.context import CryptContext
@@ -20,7 +20,8 @@ _ctx = CryptContext(schemes=["bcrypt"])
 
 bearer_scheme = HTTPBearer()    # your login route
 
-
+REFRESH_COOKIE='refresh_token'
+REFRESH_MAX_AGE=60 * 60 * 24 * 7
 def create_token(data: dict, expires_delta: timedelta | None = None,  token_type: str = "access",
 ) -> str:
     settings = get_jwt_settings()
@@ -102,7 +103,7 @@ def create_token_pair(user: User) -> dict:
             "sub": str(user.id),
             "role": user.role,
         },
-        expires_delta=timedelta(minutes=15),
+        expires_delta=timedelta(minutes=1),
         token_type="access",
     )
     auth_logger.info('enter create_pair token done')
@@ -121,4 +122,17 @@ def create_token_pair(user: User) -> dict:
         "token_type": "bearer",
     }
 
+def cache_jwt_key(jti: str)->str:
+    return f"auth:refresh:{jti}"
+
+def set_refresh_cookie(response: Response, token: str):
+    response.set_cookie(
+        key=REFRESH_COOKIE,
+        value=token,
+        max_age=REFRESH_MAX_AGE,
+        path='/',
+        httponly=True,
+        secure=True,
+        samesite='none',
+    )
         
