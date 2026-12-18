@@ -13,6 +13,7 @@ from app.core.database import get_db
 from app.core.middleware.jwt_verify_middleware import jwt_verify_middleware
 from app.core.middleware.trace import trace_id_middleware
 from app.core.services.cache_service import redis_cache
+from app.modules.admin.routes import admin_routes
 from app.modules.auth.routes import auth_routes
 
 # logging
@@ -57,3 +58,4 @@ async def health(db: Annotated[Session, Depends(get_db)]) -> JSONResponse:
     return JSONResponse({"success": True, "data": {"status": "ok", "database": "up","value" : (await redis_cache.pull("yahi")) + (await redis_cache.get("yahi") or "n")}})
 
 app.include_router(auth_routes,prefix='/auth',tags=['AUTH'])
+app.include_router(admin_routes,prefix='/admin',tags=['ADMIN'])

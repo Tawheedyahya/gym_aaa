@@ -103,7 +103,7 @@ def create_token_pair(user: User) -> dict:
             "sub": str(user.id),
             "role": user.role,
         },
-        expires_delta=timedelta(minutes=1),
+        expires_delta=timedelta(hours=1),
         token_type="access",
     )
     auth_logger.info('enter create_pair token done')
