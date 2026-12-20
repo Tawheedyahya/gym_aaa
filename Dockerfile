@@ -21,12 +21,16 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY --chown=appuser:appuser . .
 
 ENV PATH="/app/.venv/bin:$PATH"
-
+RUN chmod +x /app/entrypoint.sh
 # ---- SWITCH TO NON-ROOT USER ----
 USER appuser
 
 # Application port
 EXPOSE 8000
+
+# ---- ENTRYPOINT ----
+
+ENTRYPOINT ["/app/entrypoint.sh"]
 
 # Run FastAPI
 CMD ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

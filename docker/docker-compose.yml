@@ -12,7 +12,7 @@ services:
     environment:                # these override env_file
       DB_HOST: db
       DB_PORT: 5432
-      DATABASE_URL: postgresql+asyncpg://yahi:yahi@db:5432/gym
+      DATABASE_URL: postgresql+psycopg://yahi:yahi@db:5432/gym
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
     volumes:
       - ../app:/app/app
@@ -55,3 +55,7 @@ services:
 volumes:
   db_data:
   redis_data:
+
+networks:
+  gym-network:
+    driver: bridge
