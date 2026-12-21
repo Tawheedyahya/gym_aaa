@@ -11,7 +11,9 @@ PUBLIC_PATHS = {
     "/docs/",
     "/openapi.json",
     "/favicon.ico",
-    "/auth/refresh"
+    "/auth/refresh",
+    "/test/timezone",
+    "/test/timezone/view"
 }
 
 

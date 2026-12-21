@@ -10,7 +10,7 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
-role_enum = sa.Enum("super_admin", "gym_admin", name="user_role")
+role_enum = sa.Enum("super_admin", "gym_admin", "user",name="user_role")
 
 # revision identifiers, used by Alembic.
 revision: str = 'ce5d04cf390a'
