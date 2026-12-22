@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Form, Header, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
+from app.core.config.log_master import auth_log
 from app.core.database import get_db
 from app.core.security.jwt_handler import current_user
 from app.core.security.turnstile import verify_turnstile
@@ -14,12 +15,15 @@ from app.modules.auth.schemas import UserResponse
 
 auth_routes = APIRouter()
 auth_controller = AuthController()
+
 def get_is_mobile(
     request: Request,
     x_client: Annotated[str | None, Header()] = None,
 ) -> bool:
     wants_mobile = (x_client or "").lower() == "mobile"
     from_browser = request.headers.get("origin") is not None
+    if wants_mobile and from_browser:
+        auth_log.warning("Mobile header ignored: request has Origin header")
     return wants_mobile and not from_browser
 
 @auth_routes.post(
@@ -36,12 +40,15 @@ def get_is_mobile(
 @auth_routes.post("/login")
 async def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
+    request: Request,
     response: Response,
     db: Annotated[Session, Depends(get_db)],
     is_mobile: Annotated[bool, Depends(get_is_mobile)],
     # turnstile_token: Annotated[str, Form(alias="cf-turnstile-response")],
 ):
     # await verify_turnstile(turnstile_token)
+    auth_log.info("Login attempt ip=%s", request.client.host if request.client else None)
+    print(auth_log.handlers)  
     return await auth_controller.login(
         form.username, form.password, db, response, is_mobile
     )
@@ -49,8 +56,10 @@ async def login(
 
 @auth_routes.get("/me")
 def me(user: Annotated[User, Depends(current_user)]) -> UserResponse:
+     auth_log.info("Profile read user_id=%s", user.id)
      return UserResponse.model_validate(user)
 
 @auth_routes.post("/refresh")
-async def refresh(payload: RefreshRequest,db: Annotated[Session,Depends(get_db)]):
+async def refresh(payload: RefreshRequest,request: Request,db: Annotated[Session,Depends(get_db)]):
+    auth_log.info("Refresh attempt ip=%s", request.client.host if request.client else None)
     return await auth_controller.refresh(payload.refresh_token,db)

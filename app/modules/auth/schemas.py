@@ -1,9 +1,9 @@
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import AliasPath, BaseModel, ConfigDict, Field
 
 
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    email: EmailStr
-    role: str
+    email: str
+    role: str | None = Field(None, validation_alias=AliasPath("role", "name"))

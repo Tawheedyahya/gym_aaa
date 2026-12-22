@@ -1,6 +1,8 @@
 import logging
 import time
 from contextvars import ContextVar
+from functools import cache
+from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
 
 trace_id_var: ContextVar[str] = ContextVar("trace_id", default="-")
@@ -22,10 +24,20 @@ def add_trace_id(record: logging.LogRecord) -> bool:
     record.trace_id = trace_id_var.get()
     return True
 
-
-def file_handler(file_name: str) -> logging.FileHandler:
+@cache
+def file_handler(
+    file_name: str, when: str | None = None, keep: int = 0
+) -> logging.FileHandler:
     LOG_DIR.mkdir(parents=True, exist_ok=True)
-    handler = logging.FileHandler(LOG_DIR / file_name, encoding="utf-8")
+    path = LOG_DIR / file_name
+
+    if when:
+        handler = TimedRotatingFileHandler(
+            path, when=when, utc=True, backupCount=keep, encoding="utf-8",
+        )
+    else:
+        handler = logging.FileHandler(path, encoding="utf-8")
+
     handler.addFilter(add_trace_id)
     handler.setFormatter(UTCFormatter(LOG_FORMAT))
     return handler
@@ -35,10 +47,10 @@ def setup_logging(file_name: str) -> None:
     logging.basicConfig(level=logging.INFO, handlers=[file_handler(file_name)])
 
 
-def get_logger(name: str) -> logging.Logger:
+def get_logger(name: str, *, when: str | None = None, keep: int = 0) -> logging.Logger:
     logger = logging.getLogger(name)
     if not logger.handlers:
         logger.setLevel(logging.INFO)
-        logger.addHandler(file_handler(f"{name}.log"))
+        logger.addHandler(file_handler(f"{name}.log", when, keep))
         logger.propagate = False
     return logger

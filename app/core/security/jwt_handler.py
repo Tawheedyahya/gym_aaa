@@ -98,10 +98,11 @@ async def store_refresh_token(refresh_token: str, user_id: int):
 def create_token_pair(user: User) -> dict:
     auth_logger=get_logger('auth')
     auth_logger.info('enter create_pair token')
+    role_name = user.role.name if user.role else None
     access_token = create_token(
         {
             "sub": str(user.id),
-            "role": user.role,
+            "role": role_name,
         },
         expires_delta=timedelta(hours=1),
         token_type="access",
@@ -110,7 +111,7 @@ def create_token_pair(user: User) -> dict:
     refresh_token = create_token(
         {
             "sub": str(user.id),
-            "role": user.role,
+            "role": role_name,
         },
         expires_delta=timedelta(days=7),
         token_type="refresh",

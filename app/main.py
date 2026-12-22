@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config.config import global_settings
-from app.core.config.logger import get_logger, setup_logging
+from app.core.config.logger import setup_logging
 from app.core.database import get_db
 from app.core.middleware.jwt_verify_middleware import jwt_verify_middleware
 from app.core.middleware.trace import trace_id_middleware
@@ -21,8 +21,6 @@ from app.modules.auth.routes import auth_routes
 # logging
 setup_logging("app.log")
 logger = logging.getLogger(__name__)
-user_log=get_logger('user')
-payment_log=get_logger('payment')
 
 
 app = FastAPI()
@@ -90,17 +88,17 @@ def view_timezone(db: Annotated[Session, Depends(get_db)]):
         text("SELECT id, name, created_at FROM roles ORDER BY id DESC LIMIT 2")
     ).mappings().all()
 
-    zones = ("Asia/Kolkata", "Asia/Kuala_Lumpur")
+    zones = "Asia/Kolkata"
     results = []
 
     # reversed, so the older row comes first
-    for row, tz in zip(reversed(rows), zones):
+    for row in rows:
         results.append(
             {
                 "id": row["id"],
                 "name": row["name"],
-                "timezone": tz,
-                "created_at": row["created_at"].astimezone(ZoneInfo(tz)),
+                "timezone": zones,
+                "created_at": row["created_at"].astimezone(ZoneInfo(zones)),
             }
         )
 

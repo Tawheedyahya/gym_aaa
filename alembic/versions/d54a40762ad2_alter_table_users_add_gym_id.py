@@ -29,7 +29,17 @@ def upgrade() -> None:
         ["id"],
         ondelete="RESTRICT"
     )
+    op.add_column("users",sa.Column("role_id",sa.Integer,nullable=True))
+    op.create_foreign_key(
+        "fk_users_role_id_roles",
+        "users",
+        "roles",
+        ["role_id"],
+        ["id"],
+        ondelete="RESTRICT"
+    )
     op.create_index("ix_users_gym_id","users",["gym_id"])
+    op.create_index("ix_users_roles_id","users",["role_id"])
 
 
 def downgrade() -> None:
@@ -37,3 +47,6 @@ def downgrade() -> None:
     op.drop_index("ix_users_gym_id", table_name="users")
     op.drop_constraint("fk_users_gym_id_gyms", "users", type_="foreignkey")
     op.drop_column("users", "gym_id")
+    op.drop_index("ix_users_roles_id",table_name="users")
+    op.drop_constraint("fk_users_role_id_roles","users",type_="foreignkey")
+    op.drop_column("users","role_id")

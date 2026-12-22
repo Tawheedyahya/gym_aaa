@@ -3,7 +3,7 @@ from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String, func
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 
@@ -24,12 +24,12 @@ class User(Base):
         nullable=False
     )
 
-    role: Mapped[str] = mapped_column(
-        Enum("super_admin", "gym_admin", name="user_role"),
-        nullable=False,
-        default="gym_admin",
-        server_default="gym_admin"
+    role_id: Mapped[int] = mapped_column(
+        ForeignKey("roles.id",ondelete="RESTRICT"),
+        nullable=True,
+        index=True
     )
+    role: Mapped[Role | None] = relationship(back_populates="users")
 
     gym_id: Mapped[int | None] = mapped_column(
         ForeignKey("gyms.id", ondelete="RESTRICT"),
@@ -65,8 +65,8 @@ class Gym(Base):
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     location: Mapped[str] = mapped_column(String(255), nullable=False)
     mobile_number: Mapped[str] = mapped_column(String(15), nullable=False)
-    machine_code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
-    machine_token: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    machine_code: Mapped[str] = mapped_column(String(50), unique=True, nullable=True)
+    machine_token: Mapped[str] = mapped_column(String(255), unique=True, nullable=True)
     timezone: Mapped[str] = mapped_column(
         String(50),
         nullable=False,
@@ -83,3 +83,20 @@ class Gym(Base):
         nullable=False,
         server_default=func.now()
     )
+
+class Role(Base):
+    __tablename__='roles'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    uuid: Mapped[uuid.UUID] = mapped_column(
+            UUID(as_uuid=True),
+            unique=True,
+            nullable=False,
+            server_default=func.gen_random_uuid()
+        )
+    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    users: Mapped[list[User]] = relationship(back_populates="role")
+    created_at: Mapped[datetime] = mapped_column(
+            DateTime(timezone=True),
+            nullable=False,
+            server_default=func.now()
+        )

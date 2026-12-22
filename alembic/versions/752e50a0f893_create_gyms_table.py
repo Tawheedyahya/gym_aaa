@@ -33,8 +33,8 @@ def upgrade() -> None:
         sa.Column("name", sa.String(150), nullable=False),
         sa.Column("location", sa.String(255), nullable=False),
         sa.Column("mobile_number", sa.String(15), nullable=False),
-        sa.Column("machine_code", sa.String(50), nullable=False, unique=True),
-        sa.Column("machine_token", sa.String(255), nullable=False, unique=True),
+        sa.Column("machine_code", sa.String(50), nullable=True, unique=True),
+        sa.Column("machine_token", sa.String(255), nullable=True, unique=True),
         sa.Column(
             "is_suspended",
             sa.Boolean,

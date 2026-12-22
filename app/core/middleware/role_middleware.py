@@ -24,7 +24,7 @@ def require_role(*roles: str) -> Callable[[User], User]:
         user: Annotated[User, Depends(current_user)],
     ) -> User:
         """Check the current user's role."""
-        if user.role not in roles:
+        if user.role is None or user.role.name not in roles:
             raise HTTPException(403, "Not Authorized")
         return user
 
