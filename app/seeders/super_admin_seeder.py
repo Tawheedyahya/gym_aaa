@@ -12,11 +12,22 @@ def seed(db=None):
     if own_session:
         db = next(get_db())
     try:
-        role = select(User).join(Role,User.role_id==Role.id).where(Role.name=="super_admin").limit(1)
-        user=db.execute(role).scalar_one_or_none()
+        # 1. find the super_admin role
+        role = db.execute(
+            select(Role).where(Role.name == "super_admin")
+        ).scalar_one_or_none()
+        if role is None:
+            raise RuntimeError("super_admin role missing: run role_seeder first")
+
+        # 2. stop if a super admin already exists
+        user = db.execute(
+            select(User).where(User.role_id == role.id).limit(1)
+        ).scalar_one_or_none()
         if user:
             print("Super admin already exists")
             return
+
+        # 3. create it
         db.add(User(email="admin@example.com", password=pwd.hash("admin123"), role_id=role.id))
         db.commit()
         print("Super admin created")

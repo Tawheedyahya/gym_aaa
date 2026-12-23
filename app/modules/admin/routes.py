@@ -1,13 +1,15 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Form, HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.middleware.role_middleware import require_role
 from app.modules.admin.controller import AdminController
+from app.modules.admin.request import GymCreate
 from app.modules.admin.schema import GymListResponse
-from app.modules.auth.models import User
+from app.modules.auth.models import Gym, User
 
 admin_routes: APIRouter = APIRouter()
 admin_controller: AdminController = AdminController()
@@ -31,8 +33,34 @@ def index(
 def create(
     user: Annotated[User,Depends(require_role("super_admin"))],
     db: Annotated[Session, Depends(get_db)],
+    data: Annotated[GymCreate,Form()]
 ):
     """ Create Gym.
     Only users with `super_admin` role can access this route
     """
-    return admin_controller.create(user,db)
+    rule=rules(data,db)
+    if rule:
+        raise HTTPException(
+            status_code=422,
+            detail="Mobile number exists"
+        )
+    return admin_controller.create(user,data,db)
+
+def rules(data: GymCreate, db: Session):
+    unique_fields = {
+        "mobile_number": "Mobile number",
+        "machine_code": "Machine code",
+    }
+
+    for field, label in unique_fields.items():
+        value = getattr(data, field)
+
+        existing = db.execute(
+            select(Gym).where(getattr(Gym, field) == value)
+        ).scalar_one_or_none()
+
+        if existing:
+            raise HTTPException(
+                status_code=409,
+                detail=f"{label} already exists",
+            )

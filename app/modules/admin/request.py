@@ -1,9 +1,17 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class GymCreate(BaseModel):
-    """Data needed to create a gym"""
     name: str = Field(..., min_length=10, max_length=150)
     location: str = Field(..., min_length=10, max_length=200)
     mobile_number: str = Field(..., min_length=7, max_length=15)
-    machine_code: str
+    machine_code: str | None = None
+    machine_token: str | None = None
+    is_suspended: bool | None = None
+
+    @field_validator("mobile_number")
+    @classmethod
+    def validate_mobile(cls, value: str):
+        if not value.isdigit():
+            raise ValueError("Mobile number must contain only digits")
+        return value

@@ -1,6 +1,16 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, Header, Request, Response, status
+from fastapi import (
+    APIRouter,
+    Cookie,
+    Depends,
+    Form,
+    Header,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -10,7 +20,6 @@ from app.core.security.jwt_handler import current_user
 from app.core.security.turnstile import verify_turnstile
 from app.modules.auth.controller import AuthController
 from app.modules.auth.models import User
-from app.modules.auth.request import RefreshRequest
 from app.modules.auth.schemas import UserResponse
 
 auth_routes = APIRouter()
@@ -60,6 +69,20 @@ def me(user: Annotated[User, Depends(current_user)]) -> UserResponse:
      return UserResponse.model_validate(user)
 
 @auth_routes.post("/refresh")
-async def refresh(payload: RefreshRequest,request: Request,db: Annotated[Session,Depends(get_db)]):
+async def refresh(
+    request: Request,
+    response: Response,  # add this
+    db: Annotated[Session, Depends(get_db)],
+    is_mobile: Annotated[bool, Depends(get_is_mobile)],
+    header_token: Annotated[
+        str | None, Header(alias="refresh_token", convert_underscores=False)
+    ] = None,
+    cookie_token: Annotated[str | None, Cookie(alias="refresh_token")] = None,
+):
     auth_log.info("Refresh attempt ip=%s", request.client.host if request.client else None)
-    return await auth_controller.refresh(payload.refresh_token,db)
+
+    token = header_token if is_mobile else cookie_token
+    if not token:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Refresh token missing")
+
+    return await auth_controller.refresh(token, db, response, is_mobile)

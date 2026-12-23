@@ -21,6 +21,7 @@ dependencies = [
     "pytest>=9.2.0",
     "pytest-html>=4.2.0",
     "redis>=5",
+    "slowapi>=0.1.10",
     "sqlalchemy>=2.1.10",
     "starlette>=1.10.0",
     "uvicorn>=0.55.0",

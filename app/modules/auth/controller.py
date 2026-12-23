@@ -5,6 +5,7 @@ from jwt import InvalidTokenError
 from sqlalchemy.orm import Session
 
 from app.core.config.log_master import auth_log
+from app.core.responses import APIResponse
 from app.core.security.jwt_handler import (
     cache_jwt_key,
     create_token_pair,
@@ -40,11 +41,13 @@ class AuthController:
         await store_refresh_token(tokens["refresh_token"], user.id)
         auth_log.info("Login success user_id=%s is_mobile=%s", user.id, is_mobile)
         if is_mobile:
-            return tokens  # access + refresh in the body
-        set_refresh_cookie(response, tokens.pop("refresh_token"))
-        return tokens      # access token only in the body
+            return APIResponse.success("Login successful", tokens)
+        refresh_token = tokens.pop("refresh_token")
+        result = APIResponse.success("Login successful", tokens)
+        set_refresh_cookie(result, refresh_token)
+        return result
     
-    async def refresh(self, token: str, db: Session) -> dict:
+    async def refresh(self, token: str, db: Session,response: Response, is_mobile: bool) -> dict:
         unauthorized = HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired refresh token",
@@ -83,4 +86,10 @@ class AuthController:
         tokens = create_token_pair(user)
         await store_refresh_token(tokens["refresh_token"], user.id)
         auth_log.info("Refresh success user_id=%s", user.id)
-        return tokens
+        if is_mobile:
+            return APIResponse.success("Login successful", tokens)
+
+        refresh_token = tokens.pop("refresh_token")
+        result = APIResponse.success("Login successful", tokens)
+        set_refresh_cookie(result, refresh_token)
+        return result

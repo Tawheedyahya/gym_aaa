@@ -15,6 +15,7 @@ from alembic import command
 from app.core.config.config import global_settings
 from app.core.database import get_db
 from app.main import app
+from app.seeders.role_seeder import seed as role_seeder
 from app.seeders.super_admin_seeder import seed
 
 ROOT = Path(__file__).resolve().parents[2]      # gym-project/
@@ -36,6 +37,7 @@ def engine():
     command.upgrade(cfg, "head")
 
     with sessionmaker(bind=eng)() as s:
+        role_seeder(s)
         seed(s)
 
     yield eng
@@ -64,6 +66,6 @@ def db(engine):
 @pytest.fixture()
 def client(db):
     app.dependency_overrides[get_db] = lambda: db
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:   # changed
         yield c
     app.dependency_overrides.clear()

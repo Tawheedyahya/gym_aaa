@@ -6,8 +6,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config.logger import get_logger
+from app.modules.admin.request import GymCreate
 from app.modules.admin.schema import Gym
 from app.modules.auth.models import Gym as GymModel
+from app.modules.auth.models import User
 
 user_log = get_logger("user")
 
@@ -43,3 +45,6 @@ class AdminController:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Could not fetch gyms",
             ) from exc
+
+    def create(user: User,data: GymCreate,db: Session):
+        pass
