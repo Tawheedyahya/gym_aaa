@@ -1,11 +1,13 @@
 from typing import Any
 
 from fastapi import HTTPException, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config.logger import get_logger
+from app.core.responses import APIResponse
 from app.modules.admin.request import GymCreate
 from app.modules.admin.schema import Gym
 from app.modules.auth.models import Gym as GymModel
@@ -46,5 +48,23 @@ class AdminController:
                 detail="Could not fetch gyms",
             ) from exc
 
-    def create(user: User,data: GymCreate,db: Session):
-        pass
+    def create(self, user: User, data: GymCreate, db: Session) -> JSONResponse:
+        """Create a gym."""
+        gym = GymModel(**data.model_dump(exclude={"email"}))
+        try:
+            db.add(gym)
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            user_log.warning("Gym create failed: constraint violation")
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "Gym could not be created"
+            ) from exc
+
+        db.refresh(gym)
+        user_log.info("Gym created gym_id=%s user_id=%s", gym.id, user.id)
+        return APIResponse.success(
+            "Gym created successfully",
+            Gym.model_validate(gym),            
+            status_code=status.HTTP_201_CREATED,
+        )

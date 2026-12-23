@@ -17,7 +17,7 @@ class APIResponse:
         )
 
     @staticmethod
-    def error(status_code: int, message: str, errors=None, headers=None):
+    def error(status_code: int, message: str|None=None, errors=None, headers=None):
         content = {
             "success": False,
             "status": status_code,

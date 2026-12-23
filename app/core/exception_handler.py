@@ -23,4 +23,4 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
-    return APIResponse.error(exc.status_code, exc.detail, headers=exc.headers)
+    return APIResponse.error(exc.status_code, errors=exc.detail, headers=exc.headers)

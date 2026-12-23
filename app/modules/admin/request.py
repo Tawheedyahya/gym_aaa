@@ -1,10 +1,11 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 class GymCreate(BaseModel):
     name: str = Field(..., min_length=10, max_length=150)
     location: str = Field(..., min_length=10, max_length=200)
     mobile_number: str = Field(..., min_length=7, max_length=15)
+    email: EmailStr
     machine_code: str | None = None
     machine_token: str | None = None
     is_suspended: bool | None = None
