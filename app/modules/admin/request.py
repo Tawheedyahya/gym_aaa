@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
@@ -16,3 +18,6 @@ class GymCreate(BaseModel):
         if not value.isdigit():
             raise ValueError("Mobile number must contain only digits")
         return value
+    
+class GymUpdate(GymCreate):
+    uuid: UUID

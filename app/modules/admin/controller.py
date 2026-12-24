@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config.logger import get_logger
 from app.core.responses import APIResponse
-from app.modules.admin.request import GymCreate
+from app.modules.admin.request import GymCreate, GymUpdate
 from app.modules.admin.schema import Gym
 from app.modules.auth.models import Gym as GymModel
 from app.modules.auth.models import User
@@ -68,3 +68,29 @@ class AdminController:
             Gym.model_validate(gym),            
             status_code=status.HTTP_201_CREATED,
         )
+
+    def get_gym(self, uuid, db: Session) -> GymModel:
+        """Find a gym by uuid, or raise 404."""
+        gym = db.scalar(select(GymModel).where(GymModel.uuid == uuid))
+        if gym is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Gym not found")
+        return gym
+
+    def update(self, user: User, gym: GymModel, data: GymUpdate, db: Session) -> JSONResponse:
+        """Update a gym."""
+        values = data.model_dump(exclude={"uuid", "email"}, exclude_none=True)
+        for key, value in values.items():
+            setattr(gym, key, value)   # same as gym.name = value
+
+        try:
+            db.commit()                # no db.add() needed
+        except IntegrityError as exc:
+            db.rollback()
+            user_log.warning("Gym update failed: constraint violation")
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "Gym could not be updated"
+            ) from exc
+
+        db.refresh(gym)
+        user_log.info("Gym updated gym_id=%s user_id=%s", gym.id, user.id)
+        return APIResponse.success("Gym updated successfully", Gym.model_validate(gym))

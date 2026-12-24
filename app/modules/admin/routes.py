@@ -8,7 +8,7 @@ from app.core.database import get_db
 from app.core.middleware.role_middleware import require_role
 from app.core.validators.unique_validator import UniqueValidator
 from app.modules.admin.controller import AdminController
-from app.modules.admin.request import GymCreate
+from app.modules.admin.request import GymCreate, GymUpdate
 from app.modules.admin.schema import GymListResponse
 from app.modules.auth.models import Gym, User
 
@@ -46,21 +46,24 @@ def create(
     })
     return admin_controller.create(user,data,db)
 
-def rules(data: GymCreate, db: Session):
-    unique_fields = {
+@admin_routes.put("/update")
+def update(
+    user: Annotated[User, Depends(require_role("super_admin"))],
+    db: Annotated[Session, Depends(get_db)],
+    data: Annotated[GymUpdate, Form()],
+):
+    # 1. uuid -> find the gym
+    gym = db.scalar(select(Gym).where(Gym.uuid == data.uuid))
+    if gym is None:
+        raise HTTPException(404, "Gym not found")
+
+    # 2     . check duplicates, skipping THIS gym
+    gym_validator.check(data, db, {
         "mobile_number": "Mobile number",
         "machine_code": "Machine code",
-    }
+        "machine_token": "Machine token",
+    }, ignore_id=gym.id)          # not user.id
 
-    for field, label in unique_fields.items():
-        value = getattr(data, field)
-
-        existing = db.execute(
-            select(Gym).where(getattr(Gym, field) == value)
-        ).scalar_one_or_none()
-
-        if existing:
-            raise HTTPException(
-                status_code=409,
-                detail=f"{label} already exists",
-            )
+    # 3. update (note the order)
+    return admin_controller.update(user, gym, data, db)
+    
