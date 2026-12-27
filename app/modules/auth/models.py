@@ -24,7 +24,7 @@ class User(Base):
         nullable=False
     )
 
-    role_id: Mapped[int] = mapped_column(
+    role_id: Mapped[int | None] = mapped_column(
         ForeignKey("roles.id",ondelete="RESTRICT"),
         nullable=True,
         index=True
@@ -36,6 +36,7 @@ class User(Base):
         nullable=True,
         index=True
     )
+    gym: Mapped[Gym | None] = relationship()   # add this
 
     is_suspended: Mapped[bool] = mapped_column(
         Boolean,
@@ -63,10 +64,17 @@ class Gym(Base):
     )
 
     name: Mapped[str] = mapped_column(String(150), nullable=False)
-    location: Mapped[str] = mapped_column(String(255), nullable=False)
+    address: Mapped[str] = mapped_column(String(255), nullable=False)
     mobile_number: Mapped[str] = mapped_column(String(15), nullable=False)
-    machine_code: Mapped[str] = mapped_column(String(50), unique=True, nullable=True)
-    machine_token: Mapped[str] = mapped_column(String(255), unique=True, nullable=True)
+    machine_code: Mapped[str | None] = mapped_column(String(50), unique=True, nullable=True)
+    machine_token: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
+    parent_gym_id: Mapped[int | None] = mapped_column(
+            ForeignKey("gyms.id", ondelete="RESTRICT"),
+            nullable=True,
+            index=True
+        )
+    latitude: Mapped[float | None] = mapped_column(nullable=True)
+    longitude: Mapped[float | None] = mapped_column(nullable=True)
     timezone: Mapped[str] = mapped_column(
         String(50),
         nullable=False,

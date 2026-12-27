@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config.logger import get_logger
 from app.core.responses import APIResponse
+from app.core.security.jwt_handler import hash_password
 from app.modules.admin.request import GymCreate, GymUpdate
 from app.modules.admin.schema import Gym
 from app.modules.auth.models import Gym as GymModel
@@ -49,36 +50,41 @@ class AdminController:
             ) from exc
 
     def create(self, user: User, data: GymCreate, db: Session) -> JSONResponse:
-        """Create a gym."""
-        gym = GymModel(**data.model_dump(exclude={"email"}))
+        """Create a gym and its owner in one transaction."""
+        gym = GymModel(**data.model_dump(exclude={"email", "password"}))
+        owner = User(
+            email=data.email,
+            password=hash_password(data.password if data.password is not None else data.email),  # use your own hash function
+            role_id=2,
+            gym=gym,
+        )
         try:
-            db.add(gym)
-            db.commit()
+            db.add_all([gym, owner])
+            db.commit()  # the only commit
         except IntegrityError as exc:
             db.rollback()
             user_log.warning("Gym create failed: constraint violation")
             raise HTTPException(
-                status.HTTP_409_CONFLICT, "Gym could not be created"
+                status.HTTP_409_CONFLICT, "Gym or user already exists with email"
+            ) from exc
+        except SQLAlchemyError as exc:
+            db.rollback()
+            user_log.exception("Gym create failed")
+            raise HTTPException(
+                status.HTTP_500_INTERNAL_SERVER_ERROR, "Could not create gym"
             ) from exc
 
         db.refresh(gym)
-        user_log.info("Gym created gym_id=%s user_id=%s", gym.id, user.id)
+        user_log.info("Gym created gym_id=%s owner_id=%s by=%s", gym.id, owner.id, user.id)
         return APIResponse.success(
             "Gym created successfully",
-            Gym.model_validate(gym),            
+            Gym.model_validate(gym),
             status_code=status.HTTP_201_CREATED,
         )
 
-    def get_gym(self, uuid, db: Session) -> GymModel:
-        """Find a gym by uuid, or raise 404."""
-        gym = db.scalar(select(GymModel).where(GymModel.uuid == uuid))
-        if gym is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Gym not found")
-        return gym
-
     def update(self, user: User, gym: GymModel, data: GymUpdate, db: Session) -> JSONResponse:
         """Update a gym."""
-        values = data.model_dump(exclude={"uuid", "email"}, exclude_none=True)
+        values = data.model_dump(exclude={"uuid"}, exclude_none=True)
         for key, value in values.items():
             setattr(gym, key, value)   # same as gym.name = value
 
@@ -94,3 +100,4 @@ class AdminController:
         db.refresh(gym)
         user_log.info("Gym updated gym_id=%s user_id=%s", gym.id, user.id)
         return APIResponse.success("Gym updated successfully", Gym.model_validate(gym))
+

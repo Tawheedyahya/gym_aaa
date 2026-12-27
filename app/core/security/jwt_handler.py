@@ -19,6 +19,7 @@ from app.modules.auth.models import User
 _ctx = CryptContext(schemes=["bcrypt"])
 
 bearer_scheme = HTTPBearer()    # your login route
+optional_bearer_scheme = HTTPBearer(auto_error=False)
 
 REFRESH_COOKIE='refresh_token'
 REFRESH_MAX_AGE=60 * 60 * 24 * 7
@@ -136,4 +137,45 @@ def set_refresh_cookie(response: Response, token: str):
         secure=True,
         samesite='none',
     )
-        
+
+def optional_current_user(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(optional_bearer_scheme)
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> User | None:
+
+    if credentials is None:
+        return None
+
+    unauthorized = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    try:
+        token = credentials.credentials
+        payload = decode_token(token)
+
+        if payload.get("type") != "access":
+            raise InvalidTokenError("Invalid token type")
+
+        user_id = int(payload["sub"])
+
+    except (InvalidTokenError, KeyError, ValueError):
+        raise unauthorized
+
+    user = db.get(User, user_id)
+
+    if user is None:
+        raise unauthorized
+
+    if user.is_suspended:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Account suspended"
+        )
+
+    return user

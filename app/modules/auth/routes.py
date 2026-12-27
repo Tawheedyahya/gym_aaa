@@ -86,3 +86,24 @@ async def refresh(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Refresh token missing")
 
     return await auth_controller.refresh(token, db, response, is_mobile)
+
+@auth_routes.post("/logout")
+async def logout(
+    request: Request,
+    is_mobile: Annotated[bool, Depends(get_is_mobile)],
+    header_token: Annotated[
+        str | None, Header(alias="refresh_token", convert_underscores=False)
+    ] = None,
+    cookie_token: Annotated[str | None, Cookie(alias="refresh_token")] = None,
+    user: Annotated[User, Depends(current_user)] = None,
+    token: Annotated[str | None, Header(alias="Authorization", convert_underscores=False)] = None,
+):
+    token = token[7:] if token and token.startswith("Bearer ") else None
+    if not token:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Access token missing")
+    auth_log.info("Logout attempt ip=%s", request.client.host if request.client else None)
+    refresh_token = header_token if is_mobile else cookie_token
+    if not token:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Refresh token missing")
+
+    return await auth_controller.logout(token,refresh_token, user.id, is_mobile)

@@ -3,6 +3,7 @@ from jwt import ExpiredSignatureError, InvalidTokenError
 
 from app.core.responses import APIResponse
 from app.core.security.jwt_handler import decode_token
+from app.core.services.cache_service import file_cache
 
 PUBLIC_PATHS = {
     "/",
@@ -14,7 +15,8 @@ PUBLIC_PATHS = {
     "/favicon.ico",
     "/auth/refresh",
     "/test/timezone",
-    "/test/timezone/view"
+    "/test/timezone/view",
+    "/graphql",
 }
 
 
@@ -34,7 +36,20 @@ async def jwt_verify_middleware(request, call_next):
         )
 
     try:
-        decode_token(auth[7:])
+        token = auth[7:]
+        token_payload = decode_token(token)
+        if token_payload.get("type") != "access":
+            return APIResponse.error(
+                status_code=401,
+                message="Invalid token type",
+                errors="INVALID_TOKEN_TYPE",
+            )
+        if await file_cache.get(token) == "revoked":
+            return APIResponse.error(
+                status_code=401,
+                message="Token revoked",
+                errors="TOKEN_REVOKED",
+            )
     except ExpiredSignatureError:
         return APIResponse.error(
             status_code=401,

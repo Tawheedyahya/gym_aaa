@@ -16,10 +16,14 @@ from app.core.exception_handler import (
     http_exception_handler,
     validation_exception_handler,
 )
+from app.core.graphql.graphql import graphql_router
 from app.core.middleware.jwt_verify_middleware import jwt_verify_middleware
 from app.core.middleware.trace import trace_id_middleware
 from app.core.responses import APIResponse
 from app.core.services.cache_service import redis_cache
+
+# observers
+from app.modules.admin import gym_observer  # noqa: F401
 from app.modules.admin.routes import admin_routes
 from app.modules.auth.routes import auth_routes
 
@@ -65,3 +69,4 @@ async def health(db: Annotated[Session, Depends(get_db)]) -> JSONResponse:
 
 app.include_router(auth_routes, prefix="/auth", tags=["AUTH"])
 app.include_router(admin_routes, prefix="/admin", tags=["ADMIN"])
+app.include_router(graphql_router, prefix="/graphql")

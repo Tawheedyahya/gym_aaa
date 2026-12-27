@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 from fastapi import Header, HTTPException, Response, status
 from jwt import InvalidTokenError
@@ -93,3 +94,44 @@ class AuthController:
         result = APIResponse.success("Login successful", tokens)
         set_refresh_cookie(result, refresh_token)
         return result
+
+    async def logout(self, token: str, refresh_token: str, user_id: int, is_mobile: bool):
+        unauthorized = HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+        # 1. Validate the refresh token
+        try:
+            payload = decode_token(refresh_token)
+            if payload.get("type") != "refresh":
+                raise InvalidTokenError("Invalid token type")
+            jti = payload["jti"]
+            token_user_id = int(payload["sub"])
+        except (InvalidTokenError, KeyError, ValueError):
+            auth_log.warning("Logout failed: invalid refresh token")
+            raise unauthorized
+
+        # 2. It must belong to the logged-in user
+        if token_user_id != user_id:
+            auth_log.warning("Logout failed: user mismatch user_id=%s", user_id)
+            raise unauthorized
+
+        # 3. Remove the refresh token
+        stored_user_id = await file_cache.pull(cache_jwt_key(jti))
+        if stored_user_id is None or str(stored_user_id) != str(user_id):
+            auth_log.warning("Logout failed: token revoked user_id=%s", user_id)
+            raise unauthorized
+
+        # 4. Revoke the access token until it expires
+        ttl = int(decode_token(token)["exp"] - time.time())
+        if ttl > 0:
+            await file_cache.set(key=token, value="revoked", ttl=ttl)
+
+        result = APIResponse.success(message="Logout successful")
+        if not is_mobile:
+            result.delete_cookie("refresh_token", path="/")  # same path as when set
+        auth_log.info("Logout success user_id=%s", user_id)
+        return result
+        

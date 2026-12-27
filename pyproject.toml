@@ -24,6 +24,7 @@ dependencies = [
     "slowapi>=0.1.10",
     "sqlalchemy>=2.1.10",
     "starlette>=1.10.0",
+    "strawberry-graphql[fastapi]>=0.350.0",
     "uvicorn>=0.55.0",
 ]
 
