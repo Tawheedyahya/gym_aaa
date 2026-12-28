@@ -7,9 +7,11 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config.logger import get_logger
+from app.core.crypto import encrypt
 from app.core.responses import APIResponse
 from app.core.security.jwt_handler import hash_password
-from app.modules.admin.request import GymCreate, GymUpdate
+from app.modules.admin.models import GymPaymentConfig
+from app.modules.admin.request import GymCreate, GymUpdate, PaymentConfigCreate
 from app.modules.admin.schema import Gym
 from app.modules.auth.models import Gym as GymModel
 from app.modules.auth.models import User
@@ -101,3 +103,44 @@ class AdminController:
         user_log.info("Gym updated gym_id=%s user_id=%s", gym.id, user.id)
         return APIResponse.success("Gym updated successfully", Gym.model_validate(gym))
 
+
+    def payment_config_save(self,db: Session, gym: Gym, data: PaymentConfigCreate):
+        config = db.execute(
+            select(GymPaymentConfig).where(GymPaymentConfig.gym_id == gym.id)
+        ).scalar_one_or_none()
+
+        created = config is None
+        # A different gateway can't reuse the old gateway's keys
+        new_gateway = created or config.provider != data.provider
+
+        if new_gateway:
+            required = [data.currency, data.key_id, data.key_secret]
+            if data.provider != "ipay88":
+                required.append(data.webhook_secret)
+            if not all(required):
+                raise HTTPException(422, "Enter all payment details for this gateway")
+
+        if created:
+            config = GymPaymentConfig(gym_id=gym.id)
+            db.add(config)
+
+        if new_gateway:
+            config.webhook_secret_enc = None
+            config.is_verified = False
+
+        config.provider = data.provider
+        if data.currency:
+            config.currency = data.currency
+        if data.key_id:
+            config.key_id = data.key_id
+            config.is_verified = False
+        if data.key_secret:
+            config.key_secret_enc = encrypt(data.key_secret.get_secret_value())
+            config.is_verified = False
+        if data.webhook_secret:
+            config.webhook_secret_enc = encrypt(data.webhook_secret.get_secret_value())
+            config.is_verified = False
+
+        db.commit()
+        db.refresh(config)
+        return config, created

@@ -22,7 +22,8 @@ class GlobalSettings(BaseSettings):
     TURNSTILE_SECRET_KEY: str
     REDIS_URL: str
     REDIS_PASSWORD: str
-
+    PAYMENT_ENC_KEY: str
+    
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,
         extra="ignore"

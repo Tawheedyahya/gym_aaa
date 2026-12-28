@@ -102,10 +102,14 @@ def create_token_pair(user: User) -> dict:
     auth_logger=get_logger('auth')
     auth_logger.info('enter create_pair token')
     role_name = user.role.name if user.role else None
+    timezone = "Asia/Kolkata"
+    if role_name != "super_admin" and user.gym and user.gym.timezone:
+        timezone = user.gym .timezone
     access_token = create_token(
         {
             "sub": str(user.id),
             "role": role_name,
+            "timezone":timezone
         },
         expires_delta=timedelta(hours=1),
         token_type="access",
