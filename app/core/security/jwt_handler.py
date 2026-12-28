@@ -51,7 +51,7 @@ def decode_token(token: str) -> dict:
     return jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
 
 
-def current_user(
+async def current_user(
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
     db: Annotated[Session, Depends(get_db)],
 )-> User:
@@ -68,6 +68,8 @@ def current_user(
             raise InvalidTokenError("Invalid token type")
         user_id = int(payload["sub"])
     except (InvalidTokenError, KeyError, ValueError):
+        raise unauthorized
+    if await file_cache.get(token):    # add this
         raise unauthorized
 
     user = db.get(User, user_id)

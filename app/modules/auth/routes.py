@@ -11,12 +11,12 @@ from fastapi import (
     Response,
     status,
 )
-from fastapi.security import OAuth2PasswordRequestForm
+from fastapi.security import HTTPAuthorizationCredentials, OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.core.config.log_master import auth_log
 from app.core.database import get_db
-from app.core.security.jwt_handler import current_user
+from app.core.security.jwt_handler import bearer_scheme, current_user
 from app.core.security.turnstile import verify_turnstile
 from app.modules.auth.controller import AuthController
 from app.modules.auth.models import User
@@ -89,21 +89,18 @@ async def refresh(
 
 @auth_routes.post("/logout")
 async def logout(
-    request: Request,
-    is_mobile: Annotated[bool, Depends(get_is_mobile)],
-    header_token: Annotated[
-        str | None, Header(alias="refresh_token", convert_underscores=False)
-    ] = None,
-    cookie_token: Annotated[str | None, Cookie(alias="refresh_token")] = None,
-    user: Annotated[User, Depends(current_user)] = None,
-    token: Annotated[str | None, Header(alias="Authorization", convert_underscores=False)] = None,
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
+    user: Annotated[User, Depends(current_user)],
+    cookie_token: Annotated[str | None, Cookie(alias="refresh_token")] = None,  # web
+    header_token: Annotated[str | None, Header(alias="X-Refresh-Token")] = None,  # mobile
 ):
-    token = token[7:] if token and token.startswith("Bearer ") else None
-    if not token:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Access token missing")
-    auth_log.info("Logout attempt ip=%s", request.client.host if request.client else None)
-    refresh_token = header_token if is_mobile else cookie_token
-    if not token:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Refresh token missing")
+    refresh_token = cookie_token or header_token
+    if not refresh_token:
+        raise HTTPException(401, "Refresh token missing")
 
-    return await auth_controller.logout(token,refresh_token, user.id, is_mobile)
+    return await auth_controller.logout(
+        token=credentials.credentials,   # access token, without "Bearer "
+        refresh_token=refresh_token,
+        user_id=user.id,
+        is_mobile=cookie_token is None,
+    )
