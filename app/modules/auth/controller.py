@@ -3,7 +3,9 @@ import time
 
 from fastapi import Header, HTTPException, Response, status
 from jwt import InvalidTokenError
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.core.config.log_master import auth_log
 from app.core.responses import APIResponse
@@ -20,24 +22,31 @@ from app.modules.auth.models import User
 
 
 class AuthController:
-    def _authenticate(self, email: str, password: str, db: Session) -> User:
-        user = db.query(User).filter(User.email == email).first()
-        if user is None or not verify_password(password, user.password):
-            auth_log.warning("Login failed: invalid credentials user_id=%s", user.id if user else None) 
+
+    async def _authenticate(self, email: str, password: str, db: AsyncSession) -> User:
+        stmt = select(User).options(joinedload(User.role)).where(User.email == email)
+        result = await db.execute(stmt)
+        user = result.scalar_one_or_none()
+        # verify_password is slow and synchronous, so run it off the event loop
+        if user is None or not await asyncio.to_thread(verify_password, password, user.password):
+            auth_log.warning("Login failed: invalid credentials")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid email or password",
                 headers={"WWW-Authenticate": "Bearer"},
             )
-
         if user.is_suspended:
-            auth_log.warning("Login blocked: account suspended user_id=%s", user.id)
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Account suspended")
-
+            auth_log.warning(
+                "Login blocked: account suspended user_id=%s", user.id
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Account suspended",
+            )
         return user
 
-    async def login(self, email: str, password: str, db: Session, response: Response, is_mobile: bool) -> dict:
-        user = await asyncio.to_thread(self._authenticate, email, password, db)
+    async def login(self, email: str, password: str, db: AsyncSession, response: Response, is_mobile: bool) -> dict:
+        user = await self._authenticate(email, password, db)
         tokens = create_token_pair(user)
         await store_refresh_token(tokens["refresh_token"], user.id)
         auth_log.info("Login success user_id=%s is_mobile=%s", user.id, is_mobile)
@@ -47,8 +56,8 @@ class AuthController:
         result = APIResponse.success("Login successful", tokens)
         set_refresh_cookie(result, refresh_token)
         return result
-    
-    async def refresh(self, token: str, db: Session,response: Response, is_mobile: bool) -> dict:
+
+    async def refresh(self, token: str, db: AsyncSession, response: Response, is_mobile: bool) -> dict:
         unauthorized = HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired refresh token",
@@ -74,7 +83,7 @@ class AuthController:
             raise unauthorized
 
         # 3. Check the user still exists and is allowed in
-        user = await asyncio.to_thread(db.get, User, user_id)
+        user = await db.get(User, user_id, options=[joinedload(User.role)])
         if user is None:
             auth_log.warning("Refresh failed: user not found user_id=%s", user_id)
             raise unauthorized
@@ -134,4 +143,3 @@ class AuthController:
             result.delete_cookie("refresh_token", path="/")  # same path as when set
         auth_log.info("Logout success user_id=%s", user_id)
         return result
-        

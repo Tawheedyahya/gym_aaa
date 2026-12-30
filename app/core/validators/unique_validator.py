@@ -3,7 +3,7 @@ from typing import Any
 from fastapi import HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.validators.validator import Validator
 
@@ -19,7 +19,7 @@ class UniqueValidator(Validator):
         """
         self.model = model
 
-    def check(self, data: BaseModel, db: Session, fields: dict[str, str], ignore_id: int|None = None) -> None:
+    async def check(self, data: BaseModel, db: AsyncSession, fields: dict[str, str], ignore_id: int | None = None) -> None:
         """Raise an error if any of the given values already exists.
 
         Fields whose value is None are skipped.
@@ -40,10 +40,10 @@ class UniqueValidator(Validator):
                 continue
 
             column = getattr(self.model, field)
-            query=select(self.model.id).where(column == value)
+            query = select(self.model.id).where(column == value)
             if ignore_id:
                 query = query.where(self.model.id != ignore_id)
-            found = db.execute(query.limit(1)).scalar_one_or_none()
+            found = (await db.execute(query.limit(1))).scalar_one_or_none()
 
             if found is not None:
                 raise HTTPException(

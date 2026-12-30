@@ -12,7 +12,7 @@ from fastapi import (
     status,
 )
 from fastapi.security import HTTPAuthorizationCredentials, OAuth2PasswordRequestForm
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config.log_master import auth_log
 from app.core.database import get_db
@@ -25,6 +25,7 @@ from app.modules.auth.schemas import UserResponse
 auth_routes = APIRouter()
 auth_controller = AuthController()
 
+
 def get_is_mobile(
     request: Request,
     x_client: Annotated[str | None, Header()] = None,
@@ -34,6 +35,7 @@ def get_is_mobile(
     if wants_mobile and from_browser:
         auth_log.warning("Mobile header ignored: request has Origin header")
     return wants_mobile and not from_browser
+
 
 @auth_routes.post(
     "/login",
@@ -46,18 +48,17 @@ def get_is_mobile(
         403: {"description": "Account suspended"},
     },
 )
-@auth_routes.post("/login")
 async def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
     request: Request,
     response: Response,
-    db: Annotated[Session, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db)],
     is_mobile: Annotated[bool, Depends(get_is_mobile)],
     # turnstile_token: Annotated[str, Form(alias="cf-turnstile-response")],
 ):
     # await verify_turnstile(turnstile_token)
     auth_log.info("Login attempt ip=%s", request.client.host if request.client else None)
-    print(auth_log.handlers)  
+    print(auth_log.handlers)
     return await auth_controller.login(
         form.username, form.password, db, response, is_mobile
     )
@@ -65,14 +66,15 @@ async def login(
 
 @auth_routes.get("/me")
 def me(user: Annotated[User, Depends(current_user)]) -> UserResponse:
-     auth_log.info("Profile read user_id=%s", user.id)
-     return UserResponse.model_validate(user)
+    auth_log.info("Profile read user_id=%s", user.id)
+    return UserResponse.model_validate(user)
+
 
 @auth_routes.post("/refresh")
 async def refresh(
     request: Request,
-    response: Response,  # add this
-    db: Annotated[Session, Depends(get_db)],
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
     is_mobile: Annotated[bool, Depends(get_is_mobile)],
     header_token: Annotated[
         str | None, Header(alias="refresh_token", convert_underscores=False)
@@ -86,6 +88,7 @@ async def refresh(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Refresh token missing")
 
     return await auth_controller.refresh(token, db, response, is_mobile)
+
 
 @auth_routes.post("/logout")
 async def logout(

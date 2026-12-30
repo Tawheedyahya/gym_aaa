@@ -2,6 +2,7 @@ import asyncio
 import pathlib
 
 from diskcache import Cache, JSONDisk
+from redis import Redis as SyncRedis
 from redis.asyncio import Redis
 
 from app.core.config.config import global_settings
@@ -50,3 +51,4 @@ class FileCache:
 
 redis_cache = RedisCache()
 file_cache = FileCache()
+sync_redis = SyncRedis.from_url(global_settings.REDIS_URL) 

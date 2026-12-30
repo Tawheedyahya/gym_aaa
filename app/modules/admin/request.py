@@ -25,7 +25,6 @@ class GymBase(BaseModel):
     machine_code: str | None = None
     machine_token: str | None = None
     is_suspended: bool | None = None
-    password: str | None = Field(None, min_length=6, max_length=100)
     timezone: str = "Asia/Kolkata"
     @field_validator("mobile_number")
     @classmethod
@@ -43,6 +42,7 @@ class GymBase(BaseModel):
 
 class GymCreate(GymBase):
     email: EmailStr
+    password: str | None = Field(None, min_length=6, max_length=100)
 
 
 class GymUpdate(GymBase):

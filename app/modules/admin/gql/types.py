@@ -14,3 +14,5 @@ class GymType:
     longitude: float | None = None
     timezone: str | None = None
     is_suspended: bool
+    created_at: str | None   # formatted text
+    updated_at: str | None

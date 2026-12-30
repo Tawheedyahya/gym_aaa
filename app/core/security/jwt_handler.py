@@ -7,7 +7,8 @@ from fastapi import Depends, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
 from passlib.context import CryptContext
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.core.config.jwt import get_jwt_settings
 from app.core.config.logger import get_logger
@@ -23,6 +24,8 @@ optional_bearer_scheme = HTTPBearer(auto_error=False)
 
 REFRESH_COOKIE='refresh_token'
 REFRESH_MAX_AGE=60 * 60 * 24 * 7
+
+
 def create_token(data: dict, expires_delta: timedelta | None = None,  token_type: str = "access",
 ) -> str:
     settings = get_jwt_settings()
@@ -53,7 +56,7 @@ def decode_token(token: str) -> dict:
 
 async def current_user(
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
-    db: Annotated[Session, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 )-> User:
     unauthorized = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -72,7 +75,7 @@ async def current_user(
     if await file_cache.get(token):    # add this
         raise unauthorized
 
-    user = db.get(User, user_id)
+    user = await db.get(User, user_id, options=[joinedload(User.role), selectinload(User.gym)])
     if user is None:
         raise unauthorized
 
@@ -81,12 +84,14 @@ async def current_user(
 
     return user
 
+
 def hash_password(password: str) -> str:
     return _ctx.hash(password)
 
 
 def verify_password(password: str, hashed: str) -> bool:
     return _ctx.verify(password, hashed)
+
 
 async def store_refresh_token(refresh_token: str, user_id: int):
     payload = decode_token(refresh_token)
@@ -98,6 +103,8 @@ async def store_refresh_token(refresh_token: str, user_id: int):
         value=str(user_id),
         ttl=7 * 24 * 60 * 60,
     )
+
+
 def create_token_pair(user: User) -> dict:
     auth_logger=get_logger('auth')
     auth_logger.info('enter create_pair token')
@@ -130,8 +137,10 @@ def create_token_pair(user: User) -> dict:
         "token_type": "bearer",
     }
 
+
 def cache_jwt_key(jti: str)->str:
     return f"auth:refresh:{jti}"
+
 
 def set_refresh_cookie(response: Response, token: str):
     response.set_cookie(
@@ -144,12 +153,13 @@ def set_refresh_cookie(response: Response, token: str):
         samesite='none',
     )
 
-def optional_current_user(
+
+async def optional_current_user(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
         Depends(optional_bearer_scheme)
     ],
-    db: Annotated[Session, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> User | None:
 
     if credentials is None:
@@ -173,7 +183,7 @@ def optional_current_user(
     except (InvalidTokenError, KeyError, ValueError):
         raise unauthorized
 
-    user = db.get(User, user_id)
+    user = await db.get(User, user_id, options=[joinedload(User.role), selectinload(User.gym)])
 
     if user is None:
         raise unauthorized

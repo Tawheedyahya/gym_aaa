@@ -43,7 +43,7 @@ def test_login_invalid_credentials(client, email, password):
     r = login(client, email, password)
 
     assert r.status_code == 401
-    assert r.json()["message"] == "Invalid email or password"
+    assert r.json()["errors"] == "Invalid email or password"
 
 
 def test_login_missing_fields(client):
@@ -79,4 +79,4 @@ def test_refresh_without_token(client):
     r = client.post("/auth/refresh")
 
     assert r.status_code == 401
-    assert r.json()["message"] == "Refresh token missing"
+    assert r.json()["errors"] == "Refresh token missing"

@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.admin.request import PaymentConfigBase
@@ -8,7 +10,7 @@ class Gym(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    id: int = Field(description="Unique ID of the gym")
+    uuid: UUID = Field(description="uuid of created gym")
     name: str = Field(description="Name of the gym")
 
 

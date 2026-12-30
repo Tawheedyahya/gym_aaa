@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 from strawberry.fastapi import GraphQLRouter
 
 from app.core.database import get_db
@@ -11,7 +11,7 @@ from app.modules.auth.models import User
 
 
 def get_context(
-    db: Annotated[Session, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db)],
     user: Annotated[User | None, Depends(optional_current_user)],
 ):
     return {
