@@ -20,6 +20,7 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "pyjwt>=2.15.1",
     "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
     "pytest-html>=4.2.0",
     "redis>=5",
     "slowapi>=0.1.10",
