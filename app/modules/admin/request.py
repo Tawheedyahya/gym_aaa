@@ -2,15 +2,7 @@ from typing import Literal
 from uuid import UUID
 from zoneinfo import available_timezones
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    EmailStr,
-    Field,
-    SecretStr,
-    field_validator,
-    model_validator,
-)
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator
 
 Provider = Literal["razorpay", "curlec", "hitpay", "ipay88"]
 Currency = Literal["INR", "MYR", "SGD"]

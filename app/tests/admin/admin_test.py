@@ -5,8 +5,8 @@ from faker import Faker
 from sqlalchemy import func, select
 
 from app.modules.admin.schema import Gym
-from app.modules.auth.models import Gym as GymModel
-from app.modules.auth.models import User
+from app.modules.models import Gym as GymModel
+from app.modules.models import User
 
 from ..utils.helper import get_admin_headers
 
@@ -154,20 +154,12 @@ def test_cache_check(client, headers, db, create_gym):
 
     assert updated_count == initial_count + 1
 
-    # 5. Second GraphQL request - should return cached data
-    response2 = client.post(
-        GRAPHQL_URL,
-        json=query,
-        headers=headers,
-    )
-
-    assert response2.status_code == 200, response2.text
-
+        # 5. Second request - the create cleared the cache
+    response2 = client.post(GRAPHQL_URL, json=query, headers=headers)
     second_gyms = response2.json()["data"]["gyms"]
+    assert len(second_gyms) == len(first_gyms)+1
+    assert response2.status_code == 200, response2.text
+    assert "errors" not in response2.json(), response2.text
 
-    # 6. Cache should return the old count
-    assert len(second_gyms) == initial_count
-
-    # New gym should not appear in cached response
-    assert len(second_gyms) < updated_count
-
+    # 6. New gym should appear
+    assert len(response2.json()["data"]["gyms"]) == updated_count

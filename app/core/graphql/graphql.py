@@ -7,7 +7,7 @@ from strawberry.fastapi import GraphQLRouter
 from app.core.database import get_db
 from app.core.security.jwt_handler import optional_current_user
 from app.modules.admin.gql.queries import schema
-from app.modules.auth.models import User
+from app.modules.models import User
 
 
 def get_context(

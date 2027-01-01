@@ -1,7 +1,7 @@
 from sqlalchemy import select
 
 from app.core.database import get_db
-from app.modules.auth.models import Role
+from app.modules.models import Role
 
 ROLES = ["super_admin", "gym_admin", "users"]
 

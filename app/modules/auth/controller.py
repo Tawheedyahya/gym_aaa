@@ -18,13 +18,17 @@ from app.core.security.jwt_handler import (
     verify_password,
 )
 from app.core.services.cache_service import file_cache
-from app.modules.auth.models import User
+from app.modules.models import User
 
 
 class AuthController:
 
     async def _authenticate(self, email: str, password: str, db: AsyncSession) -> User:
-        stmt = select(User).options(joinedload(User.role)).where(User.email == email)
+        stmt = (
+                    select(User)
+                    .options(joinedload(User.role), joinedload(User.gym))
+                    .where(User.email == email)
+                )
         result = await db.execute(stmt)
         user = result.scalar_one_or_none()
         # verify_password is slow and synchronous, so run it off the event loop
@@ -83,7 +87,9 @@ class AuthController:
             raise unauthorized
 
         # 3. Check the user still exists and is allowed in
-        user = await db.get(User, user_id, options=[joinedload(User.role)])
+        user = await db.get(
+            User, user_id, options=[joinedload(User.role), joinedload(User.gym)]
+        )
         if user is None:
             auth_log.warning("Refresh failed: user not found user_id=%s", user_id)
             raise unauthorized

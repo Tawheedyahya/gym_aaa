@@ -1,7 +1,7 @@
 from sqlalchemy import event
 
 from app.core.services.cache_service import sync_redis
-from app.modules.auth.models import Gym
+from app.modules.models import Gym
 
 CACHE_KEY = "graphql:all_gyms"
 

@@ -8,15 +8,17 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config.log_master import admin_log
-from app.core.config.logger import get_logger
 from app.core.crypto import encrypt
 from app.core.responses import APIResponse
 from app.core.security.jwt_handler import hash_password
-from app.modules.admin.models import GymPaymentConfig
-from app.modules.admin.request import GymCreate, GymUpdate, PaymentConfigCreate
+from app.modules.admin.request import (
+    GymCreate,
+    GymUpdate,
+    PaymentConfigCreate,
+)
 from app.modules.admin.schema import Gym
-from app.modules.auth.models import Gym as GymModel
-from app.modules.auth.models import User
+from app.modules.models import Gym as GymModel
+from app.modules.models import GymPaymentConfig, User
 
 
 class AdminController:
@@ -38,7 +40,6 @@ class AdminController:
         try:
             gyms = (await db.scalars(select(GymModel).order_by(GymModel.id))).all()
             data: list[Gym] = [Gym.model_validate(gym) for gym in gyms]
-            admin_log.info('hiiiiiiiiiiiiiiii')
             return {
                 "success": True,
                 "message": "Gyms fetched successfully",

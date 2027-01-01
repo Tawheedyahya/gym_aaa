@@ -1,7 +1,7 @@
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Response
+from fastapi import APIRouter, Depends, Form, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,8 +15,8 @@ from app.modules.admin.request import (
     GymUpdate,
     PaymentConfigCreate,
 )
-from app.modules.admin.schema import GymListResponse, PaymentConfigResponse
-from app.modules.auth.models import Gym, User
+from app.modules.admin.schema import GymListResponse
+from app.modules.models import Gym, User
 
 admin_routes: APIRouter = APIRouter()
 admin_controller: AdminController = AdminController()
@@ -98,5 +98,3 @@ async def payment_config(
         data=None,  # removes the secrets
         status_code=201 if created else 200,
     )
-
-

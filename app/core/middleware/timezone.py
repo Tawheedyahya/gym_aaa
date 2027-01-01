@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security.jwt_handler import current_user
-from app.modules.auth.models import Gym, User
+from app.modules.models import Gym, User
 
 DEFAULT_TZ = "Asia/Kolkata"
 

@@ -15,7 +15,7 @@ from app.core.config.logger import get_logger
 from app.core.database import get_db
 from app.core.services.cache_service import file_cache
 from app.helper.helper import utc_now
-from app.modules.auth.models import User
+from app.modules.models import User
 
 _ctx = CryptContext(schemes=["bcrypt"])
 

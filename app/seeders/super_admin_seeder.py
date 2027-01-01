@@ -2,7 +2,7 @@ from passlib.context import CryptContext
 from sqlalchemy import select
 
 from app.core.database import get_db
-from app.modules.auth.models import Role, User
+from app.modules.models import Role, User
 
 pwd = CryptContext(schemes=["bcrypt"])
 

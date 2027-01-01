@@ -19,8 +19,8 @@ from app.core.database import get_db
 from app.core.security.jwt_handler import bearer_scheme, current_user
 from app.core.security.turnstile import verify_turnstile
 from app.modules.auth.controller import AuthController
-from app.modules.auth.models import User
 from app.modules.auth.schemas import UserResponse
+from app.modules.models import User
 
 auth_routes = APIRouter()
 auth_controller = AuthController()

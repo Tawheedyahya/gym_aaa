@@ -26,6 +26,7 @@ from app.core.services.cache_service import redis_cache
 from app.modules.admin import gym_observer  # noqa: F401
 from app.modules.admin.routes import admin_routes
 from app.modules.auth.routes import auth_routes
+from app.modules.gym_admin.routes import gym_admin_routes
 
 # logging
 setup_logging("app.log")
@@ -69,4 +70,5 @@ async def health(db: Annotated[Session, Depends(get_db)]) -> JSONResponse:
 
 app.include_router(auth_routes, prefix="/auth", tags=["AUTH"])
 app.include_router(admin_routes, prefix="/admin", tags=["ADMIN"])
+app.include_router(gym_admin_routes, prefix="/gym_admin", tags=["GYM_ADMIN"])
 app.include_router(graphql_router, prefix="/graphql")

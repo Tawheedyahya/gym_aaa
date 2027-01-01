@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException
 
 from app.core.security.jwt_handler import current_user
-from app.modules.auth.models import User
+from app.modules.models import User
 
 ROLES: list[str] = ["super_admin", "gym_admin"]
 
