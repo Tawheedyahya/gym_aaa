@@ -1,5 +1,6 @@
 from datetime import date
 from enum import Enum
+from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -23,3 +24,14 @@ class MemberBase(BaseModel):
         if value is not None and not value.isdigit():
             raise ValueError("Must contain only digits")
         return value
+
+class MemberUpdate(BaseModel):
+    uuid: UUID
+    is_suspended: bool = False
+
+class ExistingMemberAdd(BaseModel):
+    uuid: UUID
+
+class ExistingMemberVerify(BaseModel):
+    uuid: UUID
+    otp: str = Field(..., pattern=r"^[0-9]{6}$")

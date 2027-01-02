@@ -27,7 +27,16 @@ class RedisCache:
 
     async def close(self):
         await self._client.aclose()
+        
+    async def set_if_absent(self, *, key: str, value: str, ttl: int) -> bool:
+        return bool(await self._client.set(key, value, ex=ttl, nx=True))
 
+    async def increment(self, *, key: str, ttl: int) -> int:
+        async with self._client.pipeline(transaction=True) as pipe:
+            pipe.incr(key)
+            pipe.expire(key, ttl, nx=True)  # needs Redis 7+
+            count, _ = await pipe.execute()
+        return count
 
 class FileCache:
     def __init__(self, directory: pathlib.Path = parent_dir / "storage" / "cache"):

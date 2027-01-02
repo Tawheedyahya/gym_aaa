@@ -23,6 +23,11 @@ class GlobalSettings(BaseSettings):
     REDIS_URL: str
     REDIS_PASSWORD: str
     PAYMENT_ENC_KEY: str
+    # SMTP configuration
+    SMTP_HOST: str
+    SMTP_PORT: int = 587
+    SMTP_EMAIL: str
+    SMTP_PASSWORD: str
     
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,

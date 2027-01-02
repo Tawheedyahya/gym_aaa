@@ -164,6 +164,12 @@ class GymMember(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    uuid: Mapped[PyUUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        unique=True,
+        nullable=False,
+        server_default=func.gen_random_uuid(),
+    )
     gym_id: Mapped[int] = mapped_column(ForeignKey("gyms.id"))
     member_id: Mapped[int] = mapped_column(ForeignKey("members.id"))
     joined_on: Mapped[date] = mapped_column(server_default=func.current_date())
